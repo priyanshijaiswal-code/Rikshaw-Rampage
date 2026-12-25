@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rickshaw Rampage</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#14122b;color:#fff;font-family:"Trebuchet MS",sans-serif;text-align:center;padding:8px;touch-action:none;user-select:none}
+canvas{width:100%;max-width:900px;border-radius:14px;display:block;margin:auto}
+button,label{font:bold 1rem "Trebuchet MS",sans-serif;background:#ffd23f;color:#111;border:0;border-radius:24px;padding:12px 22px;margin:6px;display:inline-block;cursor:pointer}
+p{margin:6px;line-height:1.5}
+#j,#d{width:44%;max-width:240px;padding:22px;touch-action:none;-webkit-user-select:none}
+</style>
+</head>
+<body>
+<canvas id="c" width="800" height="400"></canvas>
+<button id="go">Start</button><br><button id="j">⬆ Jump</button><button id="d">⬇ Duck</button>
+<label>🎤 Add my crash sounds<input id="f" type="file" accept="audio/*" multiple hidden></label>
+<div id="help" style="position:fixed;inset:0;z-index:9;background:#14122bf5;overflow:auto;padding:24px 16px;touch-action:pan-y">
+<h1 style="color:#ffd23f">🛺 Rickshaw Rampage</h1>
+<h2 style="margin:14px">How to play</h2>
+<p>⬆ <b>Jump:</b> tap the game, press Jump, or use Space / ↑.<br>Do it twice for a double jump.</p>
+<p>⬇ <b>Duck:</b> swipe down and hold, hold the Duck button, or hold ↓.</p>
+<p>🐄 🕳️ 🚧 Jump over these.<br>🩴 Duck under the flying chappal.</p>
+<p>🪙 Coin: +20 points<br>☕ Chai: 5 seconds of nitro, smash everything<br>🔥 Dodge 5 in a row: +50 bonus</p>
+<p>One crash and the ride is over.</p>
+<button id="ok">Got it, let's ride</button></div>
+<script>
+const $=i=>document.getElementById(i),x=$('c').getContext('2d');
+const G=320;
+let W=800,combo=0,buf=0;
+function fit(){W=innerHeight>innerWidth?480:800;const c=$('c'),k=Math.min(devicePixelRatio||1,2);c.width=W*k;c.height=400*k;x.setTransform(k,0,0,k,0,0)}
+const why={
+'🐄':['Gau mata ne rasta nahi diya. Aap dijiye.','Cow: 1. Engineering student: 0.'],
+'🕳️':['Sadak mein gadda nahi, gadde mein sadak thi.','Municipality says: that is a water feature.'],
+'🚧':['Kaam chalu hai. Since 2009.','Metro ban raha hai, aapke pote dekhenge.'],
+'🩴':['Mummy ka nishana ISRO se bhi accurate.','Ghar late aaoge? Ye lo tracking missile.']};
+const zones=['Andheri traffic','Dadar rush','Silk Board (RIP)','Delhi ki garmi','Shaadi season'];
+let p,o,parts,score,speed,t,next,nitro,shake,msg,msgT,on=false,best=0,clips=[],ac,beat,step,last,duck=false;
+$('f').onchange=e=>{clips=[...e.target.files].map(f=>new Audio(URL.createObjectURL(f)))};
+function tone(f,len=.1,type='square',v=.05){try{ac=ac||new AudioContext();const a=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;a.type=type;a.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+len);a.connect(g).connect(ac.destination);a.start();a.stop(n+len)}catch(e){}}
+function reset(){p={y:G,v:0,j:0};o=[];parts=[];combo=buf=score=t=nitro=shake=step=beat=0;speed=330;next=1;msg='Chalo bhaiya, meter chalu!';msgT=2}
+function jump(){if(!on)return;buf=.12;if(p.j<2){buf=0;p.v=-620;p.j++;tone(p.j>1?600:400,.15)}}
+function txt(s,a,b,size,col='#fff'){x.font='bold '+size+'px "Trebuchet MS",sans-serif';x.textAlign='center';x.lineWidth=5;x.strokeStyle='#14122b';x.strokeText(s,a,b,W-20);x.fillStyle=col;x.fillText(s,a,b,W-20)}
+function box(a,b,w,h,c){x.fillStyle=c;x.fillRect(a,b,w,h)}
+function circle(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+function emo(e,a,b,s){x.font=s+'px sans-serif';x.textAlign='center';x.fillStyle='#000';x.fillText(e,a,b)}
+function auto(){
+const low=duck&&p.j==0,h=low?34:58,y=p.y-12;
+if(nitro>0){circle(110,y-h/2,58,'#ffd23f66');emo('🔥',52,p.y-8,34)}
+box(75,y-h,72,h,'#ffd23f');box(75,y-22,72,22,'#168a4a');box(70,y-h-8,70,10,'#222');
+box(108,y-h+6,28,h-30,'#bdeaff');emo(nitro>0?'😎':'🧔',121,y-h+(low?16:28),low?16:24);
+for(const a of[90,136]){circle(a,p.y-10,11,'#111');circle(a,p.y-10,4,'#ccc')}}
+function scene(){
+const night=Math.floor(score/150)%2,g=x.createLinearGradient(0,0,0,G);
+g.addColorStop(0,night?'#0d0b2e':'#ff8a5b');g.addColorStop(1,night?'#4b3c8c':'#ffe29a');box(0,0,W,400,g);
+circle(W-120,70,30,night?'#eee':'#fff3b0');
+for(let l=1;l<3;l++)for(let i=0;i<9;i++){const a=((i*130-t*speed*l*.12)%1170+1170)%1170-130,h=60+(i*53)%90;box(a,G-h+l*10,90,h-l*10,l==1?(night?'#2a2260':'#c9608a'):(night?'#1b1745':'#8e3b72'))}
+box(0,G,W,80,'#3a3a44');for(let i=0;i<10;i++)box(((i*100-t*speed)%1000+1000)%1000-100,G+38,50,6,'#fff')}
+function crash(k){
+navigator.vibrate&&navigator.vibrate(200);
+on=false;best=Math.max(best,Math.floor(score));tone(90,.6,'sawtooth',.2);
+if(clips.length){const a=clips[Math.random()*clips.length|0];a.currentTime=0;a.play().catch(()=>{})}
+scene();auto();o.forEach(draw);box(0,0,W,400,'#14122bcc');
+emo(k,W/2,110,80);txt(why[k][Math.random()*2|0],W/2,190,26,'#ffd23f');
+txt('Score '+Math.floor(score)+'   Best '+best,W/2,250,30);
+txt(score<100?'Rank: Learner licence 🥲':score<300?'Rank: Meter se chalne wala':'Rank: Mumbai ka Schumacher 👑',W/2,295,24);$('go').textContent='Phir se';$('go').hidden=false}
+function draw(i){if(i.k=='🕳️'){x.fillStyle='#111';x.beginPath();x.ellipse(i.x,G+6,34,10,0,0,7);x.fill()}else emo(i.k,i.x,i.y+18,i.k=='🩴'?40:52)}
+function loop(now){
+if(!on)return;
+const d=Math.min((now-last)/1000,.033);last=now;t+=d;score+=d*10;speed=Math.min(720,speed+d*7);nitro-=d;msgT-=d;shake=Math.max(0,shake-d*40);
+p.v+=(duck&&p.j?3600:1700)*d;p.y+=p.v*d;if(p.y>=G){p.y=G;p.v=0;p.j=0;if(buf>0)jump()}buf-=d;
+if((beat-=d)<0){beat=.2;tone([196,0,247,196,294,0,247,220][step++%8]||60,.12,'triangle',.06)}
+if((next-=d)<0){next=.8+Math.random()*.7;const r=Math.random();
+if(r<.6){const k=['🐄','🕳️','🚧','🩴'][Math.random()*4|0];o.push({k,x:W+50,y:k=='🩴'?G-72:G-22})}
+else o.push({k:r<.9?'🪙':'☕',x:W+50,y:G-50-Math.random()*100})}
+x.save();x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);scene();
+const top=p.y-(duck&&!p.j?54:78);
+o=o.filter(i=>{i.x-=speed*(i.k=='🩴'?1.25:1)*d;draw(i);
+const hole=i.k=='🕳️',hit=i.x>82&&i.x<142&&(hole?p.y>G-8:p.y>i.y-14&&top<i.y+14);
+if(!hit){if(!i.done&&i.x<60&&!'🪙☕'.includes(i.k)){i.done=1;combo++;if(combo%5==0){score+=50;msg=['Kya baat hai!','Ekdum jhakaas!','Bhaiya pro nikle!'][Math.random()*3|0]+' +50';msgT=1.5;tone(800,.2);tone(1200,.3)}}return i.x>-60}
+if(i.k=='🪙'){score+=20;tone(900);msg='+20 chillar!';msgT=.8}
+else if(i.k=='☕'){nitro=5;tone(1200,.3);msg='CHAI POWER! Hato sab!';msgT=2}
+else if(nitro>0){score+=30;shake=14;tone(120,.2);msg=i.k+' ko side kiya!';msgT=1;for(let n=0;n<10;n++)parts.push({x:i.x,y:i.y,a:Math.random()*400-200,b:-Math.random()*400,l:.8})}
+else{crash(i.k);return true}
+return false});
+if(!on){x.restore();return}
+parts=parts.filter(q=>{q.x+=q.a*d;q.y+=q.b*d;q.b+=900*d;emo('✨',q.x,q.y,18);return(q.l-=d)>0});
+auto();x.restore();
+txt('Score '+Math.floor(score),90,34,24);txt(zones[Math.floor(score/100)%zones.length],W-120,34,20,'#ffd23f');
+if(msgT>0)txt(msg,W/2,90,28);
+requestAnimationFrame(loop)}
+$('ok').onclick=()=>{$('help').remove();$('go').click()};
+$('go').onclick=()=>{reset();on=true;$('go').hidden=true;$('go').blur();last=performance.now();requestAnimationFrame(loop)};
+const press=(id,dn,up)=>{$(id).onpointerdown=dn;if(up)$(id).onpointerup=$(id).onpointerleave=$(id).onpointercancel=up};
+let sy=0;$('c').onpointerdown=e=>{sy=e.clientY;jump()};
+$('c').onpointermove=e=>{if(e.buttons&&e.clientY-sy>30)duck=true};
+$('c').onpointerup=$('c').onpointercancel=()=>duck=false;
+addEventListener('contextmenu',e=>e.preventDefault());press('j',jump);press('d',()=>duck=true,()=>duck=false);
+addEventListener('keydown',e=>{if($('help'))return;if(['Space','ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();if(e.code=='ArrowDown')duck=true;else if(!e.repeat)jump()}});
+addEventListener('keyup',e=>{if(e.code=='ArrowDown')duck=false});
+fit();addEventListener('resize',()=>{fit();if(!on){scene();auto();txt('RICKSHAW RAMPAGE',W/2,150,60,'#ffd23f')}});
+reset();scene();auto();txt('RICKSHAW RAMPAGE',W/2,150,60,'#ffd23f');
+</script>
+</body>
+</html>
